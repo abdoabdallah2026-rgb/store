@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>متجر مزارع أبو الزيتون</title>
+  <style>
+    /* تنسيقات عامة */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: #f8f9fa; color: #333; padding-bottom: 50px; }
+    header { background: #2e7d32; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+    .cart-btn { background: #fff; color: #2e7d32; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+    
+    /* شبكة المنتجات */
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+    .product-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #eee; display: flex; flex-direction: column; justify-content: space-between; }
+    .product-img { font-size: 50px; text-align: center; background: #f1f8e9; padding: 20px; position: relative; }
+    .product-tag { position: absolute; top: 10px; right: 10px; background: #e53935; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; }
+    .product-tag.organic { background: #43a047; }
+    .product-info { padding: 15px; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .product-name { font-weight: bold; font-size: 18px; margin-bottom: 5px; }
+    .product-desc { font-size: 13px; color: #666; margin-bottom: 15px; }
+    .product-footer { display: flex; justify-content: space-between; align-items: center; }
+    .product-price { font-weight: bold; color: #2e7d32; }
+    .add-btn { background: #2e7d32; color: white; border: none; width: 35px; height: 35px; border-radius: 50%; cursor: pointer; font-size: 18px; transition: 0.2s; }
+    .add-btn.added { background: #43a047; }
+
+    /* القائمة الجانبية للسلة */
+    .cart-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; z-index: 200; }
+    .cart-overlay.active { display: block; }
+    .cart-sidebar { position: fixed; top: 0; left: -350px; width: 320px; height: 100%; background: #fff; z-index: 201; transition: 0.3s; padding: 20px; display: flex; flex-direction: column; }
+    .cart-sidebar.active { left: 0; }
+    .cart-items { flex-grow: 1; overflow-y: auto; margin: 20px 0; }
+    .cart-item { display: flex; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+    .cart-item-img { font-size: 25px; margin-left: 10px; }
+    .cart-item-info { flex-grow: 1; }
+    .cart-item-qty { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+    .qty-btn { width: 22px; height: 22px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; }
+    .remove-item { background: none; border: none; color: #e53935; cursor: pointer; }
+    .checkout-btn { background: #2e7d32; color: #fff; border: none; width: 100%; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .checkout-btn:disabled { background: #ccc; }
+
+    /* نافذة إتمام الطلب */
+    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 300; }
+    .modal.active { display: flex; }
+    .modal-content { background: #fff; padding: 25px; border-radius: 12px; width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+    .summary-item { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
+    .summary-total { display: flex; justify-content: space-between; font-weight: bold; margin-top: 10px; border-top: 1px solid #ccc; padding-top: 10px; }
+
+    /* تنبيه النجاح */
+    .success-msg { position: fixed; bottom: -60px; right: 20px; background: #323232; color: #fff; padding: 12px 20px; border-radius: 8px; transition: 0.3s; z-index: 400; }
+    .success-msg.show { bottom: 20px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h2>🌿 مزارع أبو الزيتون</h2>
+    <button class="cart-btn" onclick="toggleCart()">🛒 السلة (<span id="cartCount">0</span>)</button>
+  </header>
+
+  <div class="container">
+    <div class="products-grid" id="productsGrid"></div>
+  </div>
+
+  <!-- السلة الجانبية -->
+  <div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
+  <div class="cart-sidebar" id="cartSidebar">
+    <h3>🛒 سلة التسوق</h3>
+    <div class="cart-items" id="cartItems"></div>
+    <div style="margin-bottom: 15px; font-weight: bold;">الإجمالي: <span id="cartTotal">0 ج.م</span></div>
+    <button class="checkout-btn" id="checkoutBtn" onclick="openCheckout()" disabled>إتمام الطلب</button>
+  </div>
+
+  <!-- نافذة طلب الدفع/البيانات -->
+  <div class="modal" id="checkoutModal">
+    <div class="modal-content">
+      <div id="orderSummary"></div>
+      <hr style="margin: 15px 0;">
+      <form id="orderForm" onsubmit="submitOrder(event)">
+        <div class="form-group">
+          <label>الاسم الكامل</label>
+          <input type="text" id="customerName" required>
+        </div>
+        <div class="form-group">
+          <label>رقم الهاتف</label>
+          <input type="tel" id="customerPhone" required>
+        </div>
+        <div class="form-group">
+          <label>العنوان التفصيلي</label>
+          <input type="text" id="customerAddress" required>
+        </div>
+        <div class="form-group">
+          <label>طريقة الدفع</label>
+          <select id="paymentMethod">
+            <option value="cod">الدفع عند الاستلام</option>
+            <option value="transfer">تحويل بنكي</option>
+            <option value="wallet">محفظة إلكترونية</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ملاحظات إضافية</label>
+          <textarea id="customerNotes" rows="2"></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+          <button type="submit" class="checkout-btn">تأكيد ورسالة واتساب</button>
+          <button type="button" class="checkout-btn" style="background:#ccc; color:#333;" onclick="closeCheckout()">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="success-msg" id="successMsg"><span id="successText"></span></div>
+
+  <script>
+  const TELEGRAM_BOT_TOKEN = 'YOUR_BOT_TOKEN_HERE';
+  const TELEGRAM_CHAT_ID = 'YOUR_CHAT_ID_HERE';
+  const WHATSAPP_NUMBER = '201556136672';
+
+  const products = [
+    { id: 1, name: 'لحم بقري طازج', emoji: '🥩', price: 320, unit: 'كجم', desc: 'لحم بقري فاخر من مزارعنا، طازج وصحي 100%', tag: 'hot', tagText: 'الأكثر مبيعاً' },
+    { id: 2, name: 'لحم ضاني', emoji: '🍖', price: 380, unit: 'كجم', desc: 'لحم ضاني بلدي طازج بأعلى معايير الجودة', tag: 'organic', tagText: 'بلدي' },
+    { id: 3, name: 'دجاج طازج', emoji: '🍗', price: 110, unit: 'كجم', desc: 'دجاج مزارع طازج خالٍ من الهرمونات', tag: 'organic', tagText: 'عضوي' },
+    { id: 4, name: 'كبدة بقري', emoji: '🥓', price: 220, unit: 'كجم', desc: 'كبدة بقري طازجة من أفضل قطع اللحم', tag: '', tagText: '' },
+    { id: 5, name: 'سجق شرقي', emoji: '🌭', price: 180, unit: 'كجم', desc: 'سجق شرقي أصيل بنكهة مميزة وتوابل خاصة', tag: 'hot', tagText: 'مميز' },
+    { id: 6, name: 'لحم مفروم', emoji: '🍔', price: 260, unit: 'كجم', desc: 'لحم مفروم طازج مناسب لجميع الأكلات', tag: '', tagText: '' },
+    { id: 7, name: 'ستيك بقري', emoji: '🥩', price: 520, unit: 'كجم', desc: 'ستيك بقري فاخر للشواء والطبخ المميز', tag: 'hot', tagText: 'فاخر' },
+    { id: 8, name: 'كوارع', emoji: '🍖', price: 150, unit: 'كجم', desc: 'كوارع طازجة مناسبة للفطائر والأكلات الشعبية', tag: '', tagText: '' },
+    { id: 9, name: 'بيض بلدي', emoji: '🥚', price: 95, unit: 'طبق 30 بيضة', desc: 'بيض بلدي طازج من مزارعنا مباشرة', tag: 'organic', tagText: 'عضوي' },
+    { id: 10, name: 'سمن بلدي', emoji: '🧈', price: 200, unit: 'كجم', desc: 'سمن بلدي أصيل بنسبة دهون مثالية', tag: 'organic', tagText: 'بلدي' },
+    { id: 11, name: 'زبادي طازج', emoji: '🥛', price: 30, unit: 'كيلو', desc: 'زبادي طازج يومياً بدون مواد حافظة', tag: '', tagText: '' },
+    { id: 12, name: 'جبنة قديمة', emoji: '🧀', price: 140, unit: 'كجم', desc: 'جبنة قديمة بلدي بنكهة أصيلة', tag: 'organic', tagText: 'بلدي' },
+    { id: 13, name: 'مخلل مشكل', emoji: '🥒', price: 45, unit: 'كجم', desc: 'مخلل مشكل طازج (خيار، جزر، لفت، فلفل)', tag: 'hot', tagText: 'جديد' }
+  ];
+
+  let cart = [];
+
+  function renderProducts() {
+    const grid = document.getElementById('productsGrid');
+    grid.innerHTML = products.map(p => `
+      <div class="product-card">
+        <div class="product-img">
+          ${p.emoji}
+          ${p.tag ? `<span class="product-tag ${p.tag}">${p.tagText}</span>` : ''}
+        </div>
+        <div class="product-info">
+          <div class="product-name">${p.name}</div>
+          <div class="product-desc">${p.desc}</div>
+          <div class="product-footer">
+            <div class="product-price">${p.price} <span>ج.م / ${p.unit}</span></div>
+            <button class="add-btn" id="btn-${p.id}" onclick="addToCart(${p.id})">+</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function addToCart(productId) {
+    const product = products.find(p => p.id === productId);
+    const existingItem = cart.find(item => item.id === productId);
+    if (existingItem) { existingItem.qty++; }
+    else { cart.push({ ...product, qty: 1 }); }
+    updateCart();
+    showSuccess(`تمت إضافة ${product.name} للسلة!`);
+    const btn = document.getElementById(`btn-${productId}`);
+    btn.classList.add('added'); btn.innerHTML = '✓';
+    setTimeout(() => { btn.classList.remove('added'); btn.innerHTML = '+'; }, 1000);
+  }
+
+  function updateCart() {
+    const count = cart.reduce((sum, item) => sum + item.qty, 0);
+    const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    document.getElementById('cartCount').textContent = count;
+    document.getElementById('cartTotal').textContent = total + ' ج.م';
+    document.getElementById('checkoutBtn').disabled = cart.length === 0;
+    const cartItems = document.getElementById('cartItems');
+    if (cart.length === 0) {
+      cartItems.innerHTML = `<div class="cart-empty" style="text-align:center; padding:20px;"><div class="cart-empty-icon" style="font-size:40px;">🛒</div><p>السلة فارغة</p><p style="font-size:12px;margin-top:6px;color:#777;">أضف بعض المنتجات المميزة!</p></div>`;
+    } else {
+      cartItems.innerHTML = cart.map(item => `
+        <div class="cart-item">
+          <div class="cart-item-img">${item.emoji}</div>
+          <div class="cart-item-info">
+            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-price">${item.price} ج.م / ${item.unit}</div>
+            <div class="cart-item-qty">
+              <button class="qty-btn" onclick="updateQty(${item.id}, -1)">−</button>
+              <span>${item.qty}</span>
+              <button class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+            </div>
+          </div>
+          <button class="remove-item" onclick="removeFromCart(${item.id})">🗑</button>
+        </div>
+      `).join('');
+    }
+  }
+
+  function updateQty(productId, change) {
+    const item = cart.find(i => i.id === productId);
+    if (item) {
+      item.qty += change;
+      if (item.qty <= 0) { removeFromCart(productId); return; }
+      updateCart();
+    }
+  }
+
+  function removeFromCart(productId) {
+    cart = cart.filter(i => i.id !== productId);
+    updateCart();
+    showSuccess('تم إزالة المنتج من السلة');
+  }
+
+  function toggleCart() {
+    document.getElementById('cartOverlay').classList.toggle('active');
+    document.getElementById('cartSidebar').classList.toggle('active');
+  }
+
+  function openCheckout() {
+    if (cart.length === 0) return;
+    const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const summary = document.getElementById('orderSummary');
+    summary.innerHTML = `<h3>📦 ملخص الطلب</h3><br>` + cart.map(item =>
+      `<div class="summary-item"><span>${item.name} × ${item.qty}</span><span>${item.price * item.qty} ج.م</span></div>`
+    ).join('') + `<div class="summary-total"><span>الإجمالي:</span><span>${total} ج.م</span></div>`;
+    document.getElementById('checkoutModal').classList.add('active');
+    toggleCart();
+  }
+
+  function closeCheckout() {
+    document.getElementById('checkoutModal').classList.remove('active');
+  }
+
+  async function sendTelegramNotification(orderText) {
+    if (TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || TELEGRAM_CHAT_ID === 'YOUR_CHAT_ID_HERE') {
+      console.log('لم يتم إعداد بوت التلجرام بعد'); return false;
+    }
+    try {
+      const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+      const response = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: orderText, parse_mode: 'HTML' })
+      });
+      const data = await response.json(); return data.ok;
+    } catch (err) { console.error('خطأ:', err); return false; }
+  }
+
+  async function submitOrder(e) {
+    e.preventDefault();
+    const name = document.getElementById('customerName').value;
+    const phone = document.getElementById('customerPhone').value;
+    const address = document.getElementById('customerAddress').value;
+    const payment = document.getElementById('paymentMethod').value;
+    const notes = document.getElementById('customerNotes').value;
+    const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+    let orderText = `🛒 طلب جديد من متجر مزارع أبو الزيتون!\n\n`;
+    orderText += `👤 العميل: ${name}\n`;
+    orderText += `📱 الهاتف: ${phone}\n`;
+    orderText += `📍 العنوان: ${address}\n`;
+    orderText += `💳 الدفع: ${payment === 'cod' ? 'الدفع عند الاستلام' : payment === 'transfer' ? 'تحويل بنكي' : 'محفظة إلكترونية'}\n\n`;
+    orderText += `📦 المنتجات:\n`;
+    cart.forEach(item => { orderText += `• ${item.name} × ${item.qty} = ${item.price * item.qty} ج.م\n`; });
+    orderText += `\n💰 الإجمالي: ${total} ج.م\n`;
+    if (notes) orderText += `📝 ملاحظات: ${notes}\n`;
+    orderText += `\n⏰ ${new Date().toLocaleString('ar-EG')}`;
+
+    let telegramText = `<b>🛒 طلب جديد من متجر مزارع أبو الزيتون!</b>\n\n`;
+    telegramText += `👤 <b>العميل:</b> ${name}\n`;
+    telegramText += `📱 <b>الهاتف:</b> ${phone}\n`;
+    telegramText += `📍 <b>العنوان:</b> ${address}\n`;
+    telegramText += `💳 <b>الدفع:</b> ${payment === 'cod' ? 'الدفع عند الاستلام' : payment === 'transfer' ? 'تحويل بنكي' : 'محفظة إلكترونية'}\n\n`;
+    telegramText += `<b>📦 المنتجات:</b>\n`;
+    cart.forEach(item => { telegramText += `• ${item.name} × ${item.qty} = <b>${item.price * item.qty} ج.م</b>\n`; });
+    telegramText += `\n💰 <b>الإجمالي: ${total} ج.م</b>\n`;
+    if (notes) telegramText += `📝 <b>ملاحظات:</b> ${notes}\n`;
+    telegramText += `\n⏰ ${new Date().toLocaleString('ar-EG')}`;
+
+    await sendTelegramNotification(telegramText);
+
+    navigator.clipboard.writeText(orderText).then(() => {
+      showSuccess('✅ تم نسخ تفاصيل الطلب!');
+    }).catch(() => { showSuccess('✅ تم تأكيد الطلب بنجاح!'); });
+
+    const whatsappText = encodeURIComponent(orderText);
+    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappText}`;
+    window.open(whatsappUrl, '_blank');
+
+    cart = []; updateCart(); closeCheckout();
+    document.getElementById('orderForm').reset();
+  }
+
+  function showSuccess(text) {
+    const msg = document.getElementById('successMsg');
+    document.getElementById('successText').textContent = text;
+    msg.classList.add('show');
+    setTimeout(() => msg.classList.remove('show'), 3000);
+  }
+
+  renderProducts();
+  </script>
+</body>
+</html>
